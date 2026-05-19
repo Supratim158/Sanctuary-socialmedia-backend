@@ -10,8 +10,6 @@ router.delete("/", verifyTokenAndAuthorization, userController.deleteUser);
 
 router.get("/verify/:otp", verifyTokenAndAuthorization, userController.verifyAccount);
 
-router.get("/verify_phone/:phone", verifyTokenAndAuthorization, userController.verifyPhone);
-
 router.delete("/", verifyTokenAndAuthorization, userController.deleteUser);
 
 router.put("/", verifyTokenAndAuthorization, userController.updateProfile);

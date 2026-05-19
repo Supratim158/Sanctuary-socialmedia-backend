@@ -49,29 +49,6 @@ module.exports = {
         }
     },
 
-    verifyPhone: async (req, res) => {
-        const phone = req.params.phone;
-
-        try {
-            const user = User.findById(req.user.id);
-
-            if(!user){
-                res.status(400).json({status: false, message: "User not found !!"});
-            }
-
-            user.phoneVerification = true;
-            user.phone = phone;
-
-            const {password,  __v, otp, createdAt, ...others} = user._doc;
-
-            return res.status(200).json(...others);
-            
-            
-        } catch (error) {
-            res.status(500).json({status: false, message: error.message});
-        }
-    },
-
     deleteUser: async (req, res) => {
         try {
             await User.findByIdAndDelete(req.user.id);
