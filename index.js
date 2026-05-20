@@ -4,7 +4,10 @@ const dotenv = require('dotenv');
 dotenv.config();
 import { Server } from 'socket.io';
 import { getRoomId } from './utils/chatHelper';
-import { createMessage, getUndeliveredMessages, getUserLastSeen, markMessagesAsDelivered, markMessagesAsRead, updateMessageStatus } from './services/chatServices';
+import { createMessage, getUndeliveredMessages, getUserLastSeen, markMessagesAsDelivered, markMessagesAsRead, updateMessageStatus, updateUserLastSeen } from './services/chatServices';
+
+import Message from './models/messageModel';
+import User from './models/userModel';
 
 const mongoose = require('mongoose');
 const AuthRoute = require('./routes/authRoutes');
@@ -38,7 +41,7 @@ io.on('connection', (socket) => {
 
         console.log(`User ${userId} registered with socket ${socket.id}`);
         
-        //checkPendingMessages();
+        checkPendingMessages();
     });
 
     socket.on('join_room', async ({userId, partnerId})=>{
@@ -257,6 +260,89 @@ io.on('connection', (socket) => {
             throw error;
         }
     });
+
+    socket.on('user_status_change', async({userId, status, lastSeen}) => {
+        if(status === 'offline'){
+            await updateUserLastSeen(userId, lastSeen);
+
+            if(onlineUsers.get(userId) === socket.id){
+                onlineUsers.delete(userId);
+            }
+
+            io.emit('user_status', {
+                userId: userId,
+                status: 'offline',
+                lastSeen: lastSeen
+            });
+        }
+        else{
+            onlineUsers.set(userId, socket.id);
+
+            io.emit('user_status', {
+                userId: userId,
+                status: 'online',
+                lastSeen: lastSeen
+            });
+
+        }
+    });
+
+    socket.on('disconnect', async () => {
+        if(currentUserId){
+            if(onlineUsers.get(currentUserId) === socket.id){
+                onlineUsers.delete(currentUserId);
+            }
+
+            const lastSeen = new Date().toISOString;
+            await updateUserLastSeen(currentUserId, lastSeen);
+
+            io.emit('user_status', {
+                userId: currentUserId,
+                status: 'offline',
+                lastSeen: lastSeen
+            });
+        }
+    });
+
+    async function checkPendingMessages(userId) {
+        try {
+            const pendingMessages = await Message.find({
+                receiver: userId,
+                status: 'sent'
+            }).populate('sender', 'username');
+
+            if(pendingMessages.length > 0){
+
+                const messagesBySender = {};
+
+                pendingMessages.forEach(msg => {
+                    if(!messagesBySender[msg.sender._id]){
+                        messagesBySender[msg.sender._id] = [];
+                    }
+
+                    messagesBySender[msg.sender._id].push(msg);
+                });
+
+                const userSocket = io.sockets.sockets.get(onlineUsers.get(userId));
+
+                if(userSocket){
+                    Object.keys(messagesBySender).forEach(senderId => {
+                        const count = messagesBySender[senderId].length;
+                        const senderName = messagesBySender[senderId][0].sender.username;
+
+                        userSocket.emit('pending_messages', {
+                            senderId,
+                            senderName,
+                            count,
+                            latestMessage: messagesBySender[senderId][0].message;
+                        })
+                    })
+                }
+            }
+        } catch (error) {
+            
+        }
+    }
 });
 
 httpServer.listen(process.env.PORT || 5000, () => console.log(`Sanctuary backend is running on port ${process.env.PORT}`))
