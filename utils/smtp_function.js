@@ -1,4 +1,4 @@
-const axios = require('axios');
+import axios from 'axios';
 
 async function sendEmail(userEmail, message) {
     try {
@@ -41,7 +41,7 @@ async function sendEmail(userEmail, message) {
                   <hr style="margin: 20px 0;" />
 
                   <p style="font-size: 12px; color: #888;">
-                    If you didn’t request this, you can safely ignore this email.
+                    If you didn't request this, you can safely ignore this email.
                   </p>
 
                 </div>`
@@ -63,4 +63,4 @@ async function sendEmail(userEmail, message) {
     }
 }
 
-module.exports = sendEmail;
+export default sendEmail;

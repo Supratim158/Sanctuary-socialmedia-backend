@@ -1,7 +1,7 @@
-const User = require('../models/userModel');
-const jwt = require('jsonwebtoken');
+import User from '../models/userModel.js';
+import jwt from 'jsonwebtoken';
 
-module.exports = {
+const userController = {
     getUser: async (req, res) => {
         try {
             const user = await User.findById(req.user.id);
@@ -61,13 +61,6 @@ module.exports = {
 
     getAllUsers: async (req, res) => {
     try {
-        // 🔐 Admin check
-        if (req.user.userType !== 'Admin') {
-            return res.status(403).json({
-                status: false,
-                message: "Access denied. Admin only."
-            });
-        }
 
         const { userType, verification } = req.query;
 
@@ -164,4 +157,50 @@ module.exports = {
         });
     }
 },
+
+    updatePublicKey: async (req, res) => {
+        try {
+            const { publicKey } = req.body;
+
+            if (!publicKey) {
+                return res.status(400).json({ status: false, message: "Public key is required" });
+            }
+
+            const user = await User.findByIdAndUpdate(
+                req.user.id,
+                { publicKey: publicKey },
+                { new: true }
+            );
+
+            if (!user) {
+                return res.status(404).json({ status: false, message: "User not found" });
+            }
+
+            res.status(200).json({ status: true, message: "Public key updated successfully" });
+        } catch (error) {
+            res.status(500).json({ status: false, message: error.message });
+        }
+    },
+
+    getPublicKey: async (req, res) => {
+        try {
+            const { userId } = req.params;
+
+            const user = await User.findById(userId).select('publicKey userName');
+
+            if (!user) {
+                return res.status(404).json({ status: false, message: "User not found" });
+            }
+
+            res.status(200).json({
+                userId: user._id,
+                userName: user.userName,
+                publicKey: user.publicKey
+            });
+        } catch (error) {
+            res.status(500).json({ status: false, message: error.message });
+        }
+    },
 }
+
+export default userController;

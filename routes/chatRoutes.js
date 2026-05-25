@@ -1,9 +1,10 @@
-const router = require('express').Router();
-const chatController = require("../controllers/chatController");
-const { verifyTokenAndAuthorization} = require('../middleware/verifyToken');
+import { Router } from 'express';
+import { getMessages, getChatRoom } from "../controllers/chatController.js";
+import { verifyTokenAndAuthorization } from '../middleware/verifyToken.js';
 
-router.get("/messages",verifyTokenAndAuthorization, chatController.getMessages);
+const router = Router();
 
-router.get("/chat-room",verifyTokenAndAuthorization, chatController.getChatRoom);
+router.get("/messages", verifyTokenAndAuthorization, getMessages);
+router.get("/chat-room", verifyTokenAndAuthorization, getChatRoom);
 
-module.exports = router;
+export default router;

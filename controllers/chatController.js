@@ -1,11 +1,11 @@
-import { fetchChatMessages, chatRoom } from "../services/chatServices";
+import { fetchChatMessages, chatRoom } from "../services/chatServices.js";
 
 export const getMessages = async (req, res) => {
     const { senderId, receiverId, page, limit } = req.query;
 
     try {
         const message = await fetchChatMessages({
-            currentUserId: req.userId,
+            currentUserId: req.user.id,
             senderId,
             receiverId,
             page: parseInt(page, 10),
@@ -17,13 +17,13 @@ export const getMessages = async (req, res) => {
     } catch (error) {
         res.status(500).json({message: "Error Fetching Messages"});
     }
-},
+};
 
 export const getChatRoom = async (req, res) => {
 
     try {
         const rooms = await chatRoom(
-            req.userId,
+            req.user.id,
         );
 
         res.json(rooms);
@@ -31,4 +31,4 @@ export const getChatRoom = async (req, res) => {
     } catch (error) {
         res.status(500).json({message: "Error Fetching Rooms"});
     }
-},
+};

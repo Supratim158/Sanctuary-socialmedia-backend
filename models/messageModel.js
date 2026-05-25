@@ -1,4 +1,4 @@
-import mongoose, { Schema }  from'mongoose';
+import mongoose from 'mongoose';
 
 const messageSchema = new mongoose.Schema({
     chatRoomId: {
@@ -14,13 +14,13 @@ const messageSchema = new mongoose.Schema({
     },
     receiver: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'users',
+        ref: 'user',
         required: true,
         index: true
     },
     sender: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'users',
+        ref: 'user',
         required: true,
         index: true
     },
@@ -31,7 +31,7 @@ const messageSchema = new mongoose.Schema({
     status: {
         type: String,
         enum: ['sent', 'delivered', 'read'],
-        default: true,
+        default: 'sent',
         index: true
     },
     createdAt: {
@@ -45,4 +45,3 @@ messageSchema.index({chatRoomId: 1, createdAt: -1});
 messageSchema.index({receiver: 1, status: 1});
 
 export default mongoose.model('Message', messageSchema);
-

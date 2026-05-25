@@ -3,4 +3,4 @@ function generateOtp(){
     return otp.toString().substring(0,6);
 }
 
-module.exports = generateOtp; 
+export default generateOtp; 

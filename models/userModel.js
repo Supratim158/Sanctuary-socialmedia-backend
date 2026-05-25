@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const UserSchema = new mongoose.Schema({
     userName:{type: String, required: true},
@@ -13,8 +13,9 @@ const UserSchema = new mongoose.Schema({
     bio: { type: String, default: "I am Software Developer Engineer" },
     lastSeen: { type: Date, default: Date.now },
     isOnline: { type: Boolean, default: false},
+    publicKey: { type: String, default: null },
 },
 {timestamps: true}
 );
 
-module.exports = mongoose.model('user', UserSchema);
+export default mongoose.model('user', UserSchema);

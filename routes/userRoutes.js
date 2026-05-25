@@ -1,17 +1,15 @@
-const router = require('express').Router();
-const userController = require("../controllers/userController");
-const {verifyTokenAndAuthorization, verifyAdmin} = require('../middleware/verifyToken');
+import { Router } from 'express';
+import userController from "../controllers/userController.js";
+import { verifyTokenAndAuthorization, verifyAdmin } from '../middleware/verifyToken.js';
+
+const router = Router();
 
 router.get("/", verifyTokenAndAuthorization, userController.getUser);
-
-router.get("/all/users", verifyAdmin, userController.getAllUsers);
-
-router.delete("/", verifyTokenAndAuthorization, userController.deleteUser);
-
+router.get("/all/users", verifyTokenAndAuthorization, userController.getAllUsers);
 router.get("/verify/:otp", verifyTokenAndAuthorization, userController.verifyAccount);
-
-router.delete("/", verifyTokenAndAuthorization, userController.deleteUser);
-
 router.put("/", verifyTokenAndAuthorization, userController.updateProfile);
+router.delete("/", verifyTokenAndAuthorization, userController.deleteUser);
+router.put("/public-key", verifyTokenAndAuthorization, userController.updatePublicKey);
+router.get("/public-key/:userId", verifyTokenAndAuthorization, userController.getPublicKey);
 
-module.exports = router;
+export default router;

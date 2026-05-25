@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+import jwt from 'jsonwebtoken';
 
 const verifyToken = (req, res, next) => {
     const authHeader = req.headers.authorization;
@@ -8,7 +8,7 @@ const verifyToken = (req, res, next) => {
 
         jwt.verify(token, process.env.JWT_SECRET, async (err, user) => {
             if(err){
-                res.status(403).json({status: false, message: "Invalid token"});
+                return res.status(403).json({status: false, message: "Invalid token"});
             }
             req.user = user;
             next();
@@ -43,4 +43,4 @@ const verifyAdmin = (req, res, next) => {
     })
 }
 
-module.exports = {verifyAdmin, verifyTokenAndAuthorization};
+export { verifyAdmin, verifyTokenAndAuthorization };

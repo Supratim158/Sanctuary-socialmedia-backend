@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
-import Message from '../models/messageModel';
-import { getRoomId } from '../utils/chatHelper';
-import User from '../models/userModel';
+import Message from '../models/messageModel.js';
+import { getRoomId } from '../utils/chatHelper.js';
+import User from '../models/userModel.js';
+const ObjectId = mongoose.Types.ObjectId;
 
 export const createMessage = async (messageData) => {
     try {
@@ -29,8 +30,8 @@ export const fetchChatMessages = async ({ currentUserId, senderId, receiverId, p
         if(currentUserId === receiverId){
             const undeliveryQuery = {
                 chatRoomId: roomId,
-                receiver: mongoose.Types.ObjectId(currentUserId),
-                sender: mongoose.Types.ObjectId(senderId),
+                receiver: new ObjectId(currentUserId),
+                sender: new ObjectId(senderId),
                 status: 'sent'
             }
 
@@ -44,36 +45,34 @@ export const fetchChatMessages = async ({ currentUserId, senderId, receiverId, p
             if(undeliveredUpdate.modifiedCount > 0){
                 console.log(`Updated ${undeliveredUpdate.modifiedCount} messages delivered status`);
             }
+        }
 
-            const messages = await Message.aggregate(
-                {
-                    $match: query
-                },
-                {
-                    $sort: {createdAt: -1}
-                },
-                {
-                    $skip: (page -1)* limit
-                },
-                {
-                    $limit: limit
-                },
-                {
-                    $addFields: {
-                        isMine: {
-                            $eq: ["$sender", {$toObjectId: currentUserId}]
-                        }
+        const messages = await Message.aggregate([
+            {
+                $match: query
+            },
+            {
+                $sort: {createdAt: -1}
+            },
+            {
+                $skip: (page -1)* limit
+            },
+            {
+                $limit: limit
+            },
+            {
+                $addFields: {
+                    isMine: {
+                        $eq: ["$sender", {$toObjectId: currentUserId}]
                     }
                 }
-            );
+            }
+        ]);
 
-            return messages.reverse();
-        }
+        return messages.reverse();
     } catch (error) {
-        throw new Error("Failed to retrive messages")
+        throw new Error("Failed to retrieve messages");
     }
-
-    
 };
 
 export const updateMessageStatus = async (messageId, status) => {
@@ -92,11 +91,11 @@ export const updateMessageStatus = async (messageId, status) => {
 
 export const getUndeliveredMessages = async (userId, partnerId) => {
     try {
-        const message = await Message.findOneAndUpdate(
-            { receiver: userId ,sender: partnerId, status: 'sent' },
+        const messages = await Message.find(
+            { receiver: userId, sender: partnerId, status: 'sent' },
         ).sort({createdAt: 1});
 
-        return message;
+        return messages;
     } catch (error) {
         throw error;
     }
@@ -104,13 +103,13 @@ export const getUndeliveredMessages = async (userId, partnerId) => {
 
 export const updateUserLastSeen = async (userId, lastSeen) => {
     try {
-        const message = await Message.findOneAndUpdate(
+        const user = await User.findByIdAndUpdate(
             userId,
             { lastSeen: lastSeen },
             { new: true }
         );
 
-        return message;
+        return user;
     } catch (error) {
         throw error;
     }
@@ -119,7 +118,7 @@ export const updateUserLastSeen = async (userId, lastSeen) => {
 export const markMessagesAsDelivered = async (userId, partnerId) => {
     try {
         const result = await Message.updateMany(
-            { receiver: ObjectId(userId), sender: ObjectId(partnerId), status: 'sent' },
+            { receiver: new ObjectId(userId), sender: new ObjectId(partnerId), status: 'sent' },
             { 
                 $set: {
                     status: 'delivered'
@@ -136,7 +135,7 @@ export const markMessagesAsDelivered = async (userId, partnerId) => {
 export const markMessagesAsRead = async (userId, partnerId) => {
     try {
         const result = await Message.updateMany(
-            { receiver: ObjectId(userId), sender: ObjectId(partnerId), status: ['sent', 'delivered'] },
+            { receiver: new ObjectId(userId), sender: new ObjectId(partnerId), status: { $in: ['sent', 'delivered'] } },
             { 
                 $set: {
                     status: 'read'
@@ -150,7 +149,7 @@ export const markMessagesAsRead = async (userId, partnerId) => {
     }
 };
 
-export const getUserLastSeen = async (userId ) => {
+export const getUserLastSeen = async (userId) => {
     try {
         const user = await User.findById(userId).select('lastSeen');
 
@@ -164,7 +163,7 @@ export const getUserLastSeen = async (userId ) => {
     }
 };
 
-export const getUserOnlineStatus = async (userId ) => {
+export const getUserOnlineStatus = async (userId) => {
     try {
         const user = await User.findById(userId).select('isOnline lastSeen');
 
@@ -186,24 +185,25 @@ export const chatRoom = async (userId) => {
     try {
         const userObjectId = new ObjectId(userId);
 
-        const privacyChatQuerry = {
+        const privacyChatQuery = {
             $or: [{sender: userObjectId}, {receiver: userObjectId}]
         };
 
-        const privateChats = await Message.aggregate ([
-            {$match: privacyChatQuerry},
+        const privateChats = await Message.aggregate([
+            {$match: privacyChatQuery},
             {$sort: {createdAt: -1}},
             {
                 $group: {
                     _id: {
                         $cond: [
-                            {$ne: ["sender", userObjectId]},
-                            "sender",
-                            "receiver"
+                            {$ne: ["$sender", userObjectId]},
+                            "$sender",
+                            "$receiver"
                         ]
                     },
-                    latestMessageTIme: {"$first": "$createdAt"},
+                    latestMessageTime: {"$first": "$createdAt"},
                     latestMessage: {"$first": "$message"},
+                    latestMessageId: {"$first": "$_id"},
                     sender: {"$first": "$sender"},
                     messages: {
                         $push: {
@@ -214,7 +214,6 @@ export const chatRoom = async (userId) => {
                     }
                 }
             },
-
             {
                 $lookup: {
                     from: "users",
@@ -223,7 +222,6 @@ export const chatRoom = async (userId) => {
                     as: "userDetails"
                 }
             },
-
             {
                 $unwind: "$userDetails"
             },
@@ -232,15 +230,16 @@ export const chatRoom = async (userId) => {
                     _id: 0,
                     chatType: "private",
                     messageId: "$latestMessageId",
-                    username: "$userDetails.username",
+                    username: "$userDetails.userName",
                     userId: "$userDetails._id",
-                    latestMessageTIme: 1,
+                    avatarUrl: "$userDetails.profile",
+                    latestMessageTime: 1,
                     latestMessage: 1,
-                    senderId: 1,
+                    sender: 1,
                     unreadCount: {
                         $size: {
                             $filter:{
-                                input: "$message",
+                                input: "$messages",
                                 as: "msg",
                                 cond: {
                                     $and: [
@@ -260,7 +259,7 @@ export const chatRoom = async (userId) => {
                                         $map: {
                                             input: {
                                                 $filter: {
-                                                    input: "$message",
+                                                    input: "$messages",
                                                     as: "msg",
                                                     cond: {$eq: ["$$msg.sender", userObjectId]}
                                                 }
@@ -274,18 +273,16 @@ export const chatRoom = async (userId) => {
                             },
                             null
                         ]
-                            
                     }
                 }
             }
-
-
         ]);
 
         return privateChats.sort((a,b) => {
-            return new Date(b.latestMessageTIme) - new Date(a.latestMessageTIme);
+            return new Date(b.latestMessageTime) - new Date(a.latestMessageTime);
         });
     } catch (error) {
-        
+        console.error("Error fetching chat rooms:", error);
+        throw error;
     }
 };

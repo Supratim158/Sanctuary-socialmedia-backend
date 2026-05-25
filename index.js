@@ -1,23 +1,25 @@
-const express = require('express');
-const app = express();
-const dotenv = require('dotenv');
+
+import express from 'express';
+import dotenv from 'dotenv';
 dotenv.config();
+import { createServer } from 'http';
 import { Server } from 'socket.io';
-import { getRoomId } from './utils/chatHelper';
-import { createMessage, getUndeliveredMessages, getUserLastSeen, markMessagesAsDelivered, markMessagesAsRead, updateMessageStatus, updateUserLastSeen } from './services/chatServices';
+import { getRoomId } from './utils/chatHelper.js';
+import { createMessage, getUndeliveredMessages, getUserLastSeen, markMessagesAsDelivered, markMessagesAsRead, updateMessageStatus, updateUserLastSeen } from './services/chatServices.js';
 
-import Message from './models/messageModel';
-import User from './models/userModel';
+import Message from './models/messageModel.js';
+import User from './models/userModel.js';
 
-const mongoose = require('mongoose');
-const AuthRoute = require('./routes/authRoutes');
-const UserRoute = require('./routes/userRoutes');
-const ChatRoute = require('./routes/chatRoutes');
+import mongoose from 'mongoose';
+import AuthRoute from './routes/authRoutes.js';
+import UserRoute from './routes/userRoutes.js';
+import ChatRoute from './routes/chatRoutes.js';
 
 mongoose.connect(process.env.MONGOURL)
 .then(()=>console.log("Sanctuary DB connected"))
 .catch((err)=>console.log(err));
 
+const app = express();
 app.use(express.json());
 app.use(express.urlencoded({extended: true}));
 app.use("/",AuthRoute);
@@ -41,7 +43,7 @@ io.on('connection', (socket) => {
 
         console.log(`User ${userId} registered with socket ${socket.id}`);
         
-        checkPendingMessages();
+        checkPendingMessages(currentUserId);
     });
 
     socket.on('join_room', async ({userId, partnerId})=>{
@@ -82,14 +84,14 @@ io.on('connection', (socket) => {
 
             if(onlineUsers.has(partnerId)){
                 socket.emit('user_status', {
-                userId: userId,
+                userId: partnerId,
                 status: 'online'
             });
             }
             else {
                 const lastSeen = await getUserLastSeen(partnerId);
-                socket.emitemit('user_status', {
-                    userId: userId,
+                socket.emit('user_status', {
+                    userId: partnerId,
                     status: 'offline',
                     lastSeen: lastSeen || new Date().toISOString()
                 });
@@ -115,7 +117,7 @@ io.on('connection', (socket) => {
         console.log(`Message in room ${roomId} from ${message.sender} to ${message.receiver} : ${message.message}`);
         
         if(onlineUsers.has(message.receiver)){
-            message.status = 'delivered',
+            message.status = 'delivered';
             await updateMessageStatus(message.messageId, 'delivered');
         }
         else{
@@ -129,11 +131,11 @@ io.on('connection', (socket) => {
             const receiverSocket = io.sockets.sockets.get(receiverSocketId);
             
             if(receiverSocket && !receiverSocket.rooms.has(roomId)){
-                const sender = await User.findById(message.sender).select('username');
+                const sender = await User.findById(message.sender).select('userName');
 
                 receiverSocket.emit('new_message_notification', {
                     senderId: message.sender,
-                    senderName: message.username,
+                    senderName: message.userName,// mightchng
                     messageId: message.messageId,
                     message: message.message
                 });
@@ -153,13 +155,13 @@ io.on('connection', (socket) => {
             clearTimeout(typingTimeouts.get(Key));
         }
 
-        socket.io(roomId).emit('typing_indicator', {
+        socket.to(roomId).emit('typing_indicator', {
             userId,
             isTyping: true
         });
 
         const timeout = setTimeout(() => {
-            socket.io(roomId).emit('typing_indicator', {
+            socket.to(roomId).emit('typing_indicator', {
                 userId,
                 isTyping: false
             });
@@ -180,7 +182,7 @@ io.on('connection', (socket) => {
             typingTimeouts.delete(Key);
         }
 
-        socket.io(roomId).emit('typing_indicator', {
+        socket.to(roomId).emit('typing_indicator', {
             userId,
             isTyping: false
         });
@@ -200,7 +202,7 @@ io.on('connection', (socket) => {
 
             io.to(roomId).emit('message_status', statusUpdate);
         } catch (error) {
-            throw error;
+            console.error("Error updating message_delivered:", error);
         }
     });
 
@@ -225,17 +227,17 @@ io.on('connection', (socket) => {
 
             
         } catch (error) {
-            throw error;
+            console.error("Error updating messages_read:", error);
         }
     });
 
     socket.on('mark_messages_read', async ({userId, partnerId}) => {
         try {
 
-            var count = await markMessagesAsRead(userId, partnerId);
+            const count = await markMessagesAsRead(userId, partnerId);
+            const roomId = getRoomId(userId, partnerId);
 
             if(count > 0){
-                const roomId = getRoomId(senderId, receiverId);
                 io.to(roomId).emit('message_status', {
                     reader: userId,
                     sender: partnerId
@@ -249,7 +251,7 @@ io.on('connection', (socket) => {
 
                 if(senderSocket && !senderSocket.rooms.has(roomId)){
                     senderSocket.emit('messages_all_read', {
-                        reader: senderId,
+                        reader: userId,
                         sender: partnerId
                     })
                 }
@@ -257,7 +259,7 @@ io.on('connection', (socket) => {
 
             
         } catch (error) {
-            throw error;
+            console.error("Error in mark_messages_read:", error);
         }
     });
 
@@ -293,7 +295,7 @@ io.on('connection', (socket) => {
                 onlineUsers.delete(currentUserId);
             }
 
-            const lastSeen = new Date().toISOString;
+            const lastSeen = new Date().toISOString();
             await updateUserLastSeen(currentUserId, lastSeen);
 
             io.emit('user_status', {
@@ -309,7 +311,7 @@ io.on('connection', (socket) => {
             const pendingMessages = await Message.find({
                 receiver: userId,
                 status: 'sent'
-            }).populate('sender', 'username');
+            }).populate('sender', 'userName');
 
             if(pendingMessages.length > 0){
 
@@ -328,19 +330,19 @@ io.on('connection', (socket) => {
                 if(userSocket){
                     Object.keys(messagesBySender).forEach(senderId => {
                         const count = messagesBySender[senderId].length;
-                        const senderName = messagesBySender[senderId][0].sender.username;
+                        const senderName = messagesBySender[senderId][0].sender.userName;
 
                         userSocket.emit('pending_messages', {
                             senderId,
                             senderName,
                             count,
-                            latestMessage: messagesBySender[senderId][0].message;
+                            latestMessage: messagesBySender[senderId][0].message
                         })
                     })
                 }
             }
         } catch (error) {
-            
+            console.error("Error checking pending messages:", error);
         }
     }
 });
