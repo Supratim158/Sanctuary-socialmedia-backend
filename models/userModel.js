@@ -14,6 +14,16 @@ const UserSchema = new mongoose.Schema({
     lastSeen: { type: Date, default: Date.now },
     isOnline: { type: Boolean, default: false},
     publicKey: { type: String, default: null },
+    // ✅ FOLLOW SYSTEM
+    followers: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user"
+    }],
+
+    following: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "user"
+    }],
 },
 {timestamps: true}
 );

@@ -14,6 +14,7 @@ import mongoose from 'mongoose';
 import AuthRoute from './routes/authRoutes.js';
 import UserRoute from './routes/userRoutes.js';
 import ChatRoute from './routes/chatRoutes.js';
+import PostRoute from './routes/postRoutes.js';
 
 mongoose.connect(process.env.MONGOURL)
 .then(()=>console.log("Sanctuary DB connected"))
@@ -25,6 +26,7 @@ app.use(express.urlencoded({extended: true}));
 app.use("/",AuthRoute);
 app.use("/api/users",UserRoute);
 app.use("/api/chat",ChatRoute);
+app.use("/api/post",PostRoute);
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {cors: {origin: '*'}});

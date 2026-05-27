@@ -201,6 +201,178 @@ const userController = {
             res.status(500).json({ status: false, message: error.message });
         }
     },
+
+    followUser: async (req, res) => {
+        try {
+
+            const userId = req.user.id; // logged in user
+            const targetUserId = req.params.id;
+
+            if (userId === targetUserId) {
+                return res.status(400).json({
+                    status: false,
+                    message: "You cannot follow yourself"
+                });
+            }
+
+            const user = await User.findById(userId);
+            const targetUser = await User.findById(targetUserId);
+
+            if (!targetUser) {
+                return res.status(404).json({
+                    status: false,
+                    message: "User not found"
+                });
+            }
+
+            // already following
+            if (user.following.includes(targetUserId)) {
+                return res.status(400).json({
+                    status: false,
+                    message: "Already following this user"
+                });
+            }
+
+            // add following
+            user.following.push(targetUserId);
+
+            // add follower
+            targetUser.followers.push(userId);
+
+            await user.save();
+            await targetUser.save();
+
+            res.status(200).json({
+                status: true,
+                message: "User followed successfully"
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                status: false,
+                message: error.message
+            });
+        }
+    },
+
+    unfollowUser: async (req, res) => {
+        try {
+
+            const userId = req.user.id;
+            const targetUserId = req.params.id;
+
+            const user = await User.findById(userId);
+            const targetUser = await User.findById(targetUserId);
+
+            if (!targetUser) {
+                return res.status(404).json({
+                    status: false,
+                    message: "User not found"
+                });
+            }
+
+            // remove from following
+            user.following = user.following.filter(
+                (id) => id.toString() !== targetUserId
+            );
+
+            // remove from followers
+            targetUser.followers = targetUser.followers.filter(
+                (id) => id.toString() !== userId
+            );
+
+            await user.save();
+            await targetUser.save();
+
+            res.status(200).json({
+                status: true,
+                message: "User unfollowed successfully"
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                status: false,
+                message: error.message
+            });
+        }
+    },
+
+    getFollowers: async (req, res) => {
+        try {
+
+            const user = await User.findById(req.params.id)
+                .populate("followers", "userName profile bio role");
+
+            if (!user) {
+                return res.status(404).json({
+                    status: false,
+                    message: "User not found"
+                });
+            }
+
+            res.status(200).json({
+                status: true,
+                totalFollowers: user.followers.length,
+                followers: user.followers
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                status: false,
+                message: error.message
+            });
+        }
+    },
+
+    getFollowing: async (req, res) => {
+        try {
+
+            const user = await User.findById(req.params.id)
+                .populate("following", "userName profile bio role");
+
+            if (!user) {
+                return res.status(404).json({
+                    status: false,
+                    message: "User not found"
+                });
+            }
+
+            res.status(200).json({
+                status: true,
+                totalFollowing: user.following.length,
+                following: user.following
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                status: false,
+                message: error.message
+            });
+        }
+    },
+
+    checkFollowStatus: async (req, res) => {
+        try {
+
+            const currentUserId = req.user.id;
+            const targetUserId = req.params.id;
+
+            const currentUser = await User.findById(currentUserId);
+
+            const isFollowing = currentUser.following.includes(targetUserId);
+
+            res.status(200).json({
+                status: true,
+                isFollowing
+            });
+
+        } catch (error) {
+            res.status(500).json({
+                status: false,
+                message: error.message
+            });
+        }
+    },
 }
 
 export default userController;
