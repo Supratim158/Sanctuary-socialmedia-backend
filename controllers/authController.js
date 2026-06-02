@@ -8,6 +8,22 @@ const authController = {
 
     createUser: async (req, res) => {
 
+    // 🔹 Validate Name
+    if (!req.body.name || req.body.name.trim() === "") {
+        return res.status(400).json({
+            status: false,
+            message: "Name is required"
+        });
+    }
+
+    // 🔹 Validate Username
+    if (!req.body.userName || req.body.userName.trim() === "") {
+        return res.status(400).json({
+            status: false,
+            message: "Username is required"
+        });
+    }
+
     const emailRegex =
         /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/;
 
@@ -34,7 +50,7 @@ const authController = {
 
     try {
 
-        // 🔹 Check Existing User
+        // 🔹 Check Existing User by Email
         const emailExists = await User.findOne({
             email: req.body.email
         });
@@ -43,6 +59,18 @@ const authController = {
             return res.status(400).json({
                 status: false,
                 message: "Email already exists"
+            });
+        }
+
+        // 🔹 Check Existing User by Username
+        const userNameExists = await User.findOne({
+            userName: req.body.userName.trim()
+        });
+
+        if (userNameExists) {
+            return res.status(400).json({
+                status: false,
+                message: "Username already exists"
             });
         }
 
@@ -55,7 +83,8 @@ const authController = {
 
         // 🔹 Create User
         const newUser = new User({
-            userName: req.body.userName,
+            name: req.body.name.trim(),
+            userName: req.body.userName.trim(),
             userType: "User",
             email: req.body.email,
             password: CryptoJs.AES.encrypt(

@@ -80,7 +80,7 @@ const userController = {
 
     updateProfile: async (req, res) => {
     try {
-        const { userName, email, profile, bio, role } = req.body;
+        const { name, userName, email, profile, bio, role } = req.body;
 
         const user = await User.findById(req.user.id);
 
@@ -91,9 +91,38 @@ const userController = {
             });
         }
 
-        // ✅ Username update
+        // ✅ Name update
+        if (name !== undefined) {
+            if (name.trim() === "") {
+                return res.status(400).json({
+                    status: false,
+                    message: "Name cannot be empty"
+                });
+            }
+            user.name = name.trim();
+        }
+
+        // ✅ Username update + duplicate check
         if (userName) {
-            user.userName = userName.trim();
+            const userNameTrimmed = userName.trim();
+            if (userNameTrimmed === "") {
+                return res.status(400).json({
+                    status: false,
+                    message: "Username cannot be empty"
+                });
+            }
+
+            const existingUserName = await User.findOne({ userName: userNameTrimmed });
+            if (
+                existingUserName &&
+                existingUserName._id.toString() !== req.user.id
+            ) {
+                return res.status(400).json({
+                    status: false,
+                    message: "Username already in use"
+                });
+            }
+            user.userName = userNameTrimmed;
         }
 
         // ✅ Role update
@@ -215,7 +244,6 @@ const userController = {
                 });
             }
 
-            const user = await User.findById(userId);
             const targetUser = await User.findById(targetUserId);
 
             if (!targetUser) {
@@ -225,7 +253,8 @@ const userController = {
                 });
             }
 
-            // already following
+            // Check if already following
+            const user = await User.findById(userId);
             if (user.following.includes(targetUserId)) {
                 return res.status(400).json({
                     status: false,
@@ -233,14 +262,14 @@ const userController = {
                 });
             }
 
-            // add following
-            user.following.push(targetUserId);
+            // Use atomic operations to avoid full document validation
+            await User.findByIdAndUpdate(userId, {
+                $addToSet: { following: targetUserId }
+            });
 
-            // add follower
-            targetUser.followers.push(userId);
-
-            await user.save();
-            await targetUser.save();
+            await User.findByIdAndUpdate(targetUserId, {
+                $addToSet: { followers: userId }
+            });
 
             res.status(200).json({
                 status: true,
@@ -261,7 +290,6 @@ const userController = {
             const userId = req.user.id;
             const targetUserId = req.params.id;
 
-            const user = await User.findById(userId);
             const targetUser = await User.findById(targetUserId);
 
             if (!targetUser) {
@@ -271,18 +299,14 @@ const userController = {
                 });
             }
 
-            // remove from following
-            user.following = user.following.filter(
-                (id) => id.toString() !== targetUserId
-            );
+            // Use atomic operations to avoid full document validation
+            await User.findByIdAndUpdate(userId, {
+                $pull: { following: targetUserId }
+            });
 
-            // remove from followers
-            targetUser.followers = targetUser.followers.filter(
-                (id) => id.toString() !== userId
-            );
-
-            await user.save();
-            await targetUser.save();
+            await User.findByIdAndUpdate(targetUserId, {
+                $pull: { followers: userId }
+            });
 
             res.status(200).json({
                 status: true,
@@ -366,6 +390,48 @@ const userController = {
                 isFollowing
             });
 
+        } catch (error) {
+            res.status(500).json({
+                status: false,
+                message: error.message
+            });
+        }
+    },
+
+    checkUserName: async (req, res) => {
+        try {
+            const userName = req.params.username || req.query.username;
+
+            if (!userName) {
+                return res.status(400).json({
+                    status: false,
+                    message: "Username is required"
+                });
+            }
+
+            const userNameTrimmed = userName.trim();
+            if (userNameTrimmed === "") {
+                return res.status(400).json({
+                    status: false,
+                    message: "Username cannot be empty"
+                });
+            }
+
+            const existingUser = await User.findOne({ userName: userNameTrimmed });
+
+            if (existingUser) {
+                return res.status(200).json({
+                    status: true,
+                    isAvailable: false,
+                    message: "Username is already taken"
+                });
+            }
+
+            return res.status(200).json({
+                status: true,
+                isAvailable: true,
+                message: "Username is available"
+            });
         } catch (error) {
             res.status(500).json({
                 status: false,

@@ -60,3 +60,25 @@ export const getPosts = async (req, res) => {
 
     }
 };
+
+export const getUserPosts = async (req, res) => {
+
+    try {
+
+        const { userId } = req.params;
+
+        const posts = await Post.find({ createdBy: userId })
+            .populate("createdBy", "userName profile")
+            .populate("taggedUsers", "userName profile")
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({ posts: posts });
+
+    } catch (error) {
+
+        res.status(500).json({
+            message: error.message
+        });
+
+    }
+};

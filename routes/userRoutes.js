@@ -4,6 +4,8 @@ import { verifyTokenAndAuthorization, verifyAdmin } from '../middleware/verifyTo
 
 const router = Router();
 
+router.get("/check-username/:username", userController.checkUserName);
+
 router.get("/", verifyTokenAndAuthorization, userController.getUser);
 
 router.get("/all/users", verifyTokenAndAuthorization, userController.getAllUsers);

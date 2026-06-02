@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
 
 const UserSchema = new mongoose.Schema({
-    userName:{type: String, required: true},
+    userName:{type: String, required: true, unique: true},
+    name:{type: String, required: true},
     email:{type: String, required: true, unique: true},
     otp:{type: String, required: false, default:"none"},
     fcm:{type: String, required: false, default: "none"},
